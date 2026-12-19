@@ -1,6 +1,7 @@
 import retrievalEvaluation from "./retrieval_evaluation.json";
 import React, { useEffect, useRef, useState } from "react";
 import axios from "axios";
+import VectorSpace from "./VectorSpace";
 const ReactMarkdown = React.lazy(() => import("react-markdown"));
 
 import {
@@ -33,6 +34,13 @@ import {
 
 import "./App.css";
 import "./Lab.css";
+import {
+  Miniature,
+  Pipeline,
+  Workers,
+  Instrument,
+} from "./Instruments";
+
 const api = axios.create({
   baseURL: "http://127.0.0.1:8000",
   timeout: 200000,
@@ -647,85 +655,119 @@ function App() {
 
           {page === "Overview" && (
             <>
-              <section className="hero"><div className="intro">
-                <div className="eyebrow">
-                  PARALLEL COMPUTING / RESEARCH PROJECT
+              <section className="hero">
+                <div className="intro">
+                  <div className="eyebrow">
+                    <span /> GPU computing lab
+                  </div>
+                  <h1>
+                    GPU-accelerated
+                    <br />
+                    <em>vector search</em>
+                  </h1>
+                  <p>
+                    Explore retrieval-augmented generation with native CUDA.
+                    Search PDF passages and compare CPU and GPU retrieval side
+                    by side.
+                  </p>
+                  <div className="actions">
+                    <button
+                      className="primary"
+                      onClick={() => navigate("RAG Playground")}
+                    >
+                      RAG Playground <ArrowUpRight size={16} />
+                    </button>
+                    <button
+                      className="secondary"
+                      onClick={() => navigate("Benchmark Lab")}
+                    >
+                      <BarChart3 size={16} /> Benchmark Lab
+                    </button>
+                  </div>
+                  <div className="metadata">
+                    MiniLM <b>·</b> 384 dimensions <b>·</b> CUDA C++
+                  </div>
                 </div>
-
-                <h1>
-                  GPU-ACCELERATED
-                  <br />
-                  VECTOR SEARCH
-                  <br />
-                  <em>FOR RAG.</em>
-                </h1>
-
-                <p>
-                  Precision in retrieval. Power in parallelism. A native CUDA
-                  search engine for intelligent document retrieval and
-                  measurable performance.
-                </p>
-
-                <div className="actions">
-                  <button
-                    className="primary"
-                    onClick={() => navigate("RAG Playground")}
-                  >
-                    Explore RAG <ArrowUpRight size={17} />
-                  </button>
-
-                  <button
-                    className="secondary"
-                    onClick={() => navigate("Benchmark Lab")}
-                  >
-                    Run benchmark <Play size={15} />
-                  </button>
-                </div>
-
-                </div><div className="hero-art" aria-hidden="true">
-                  {Array.from({ length: 100 }, (_, i) => (
-                    <span key={i} style={{ opacity: 0.2 + (i % 7) / 10 }} />
-                  ))}
-                </div>
+                <VectorSpace />
               </section>
-
               <div className="section-label">
                 <h2>Measured performance</h2>
                 <span className="muted small">
-                  Historical 1M-vector V2 benchmark
+                  Historical · 1M vectors · RTX 4500 Ada · Illustrative motion
                 </span>
               </div>
-
               <div className="metrics-grid">
                 <Metric
                   label="Retrieval speedup"
-                  value="32.61x"
+                  value={ratio(historical.advanced_retrieval_speedup)}
                   detail="Against sequential CPU"
                   icon={Zap}
-                />
+                >
+                  <Miniature type={0} />
+                </Metric>
 
                 <Metric
                   label="GPU retrieval latency"
-                  value="4.1028 ms"
+                  value={ms(historical.advanced_retrieval_ms)}
                   detail="One million vectors, K=5"
                   icon={Activity}
-                />
+                >
+                  <Miniature type={1} />
+                </Metric>
 
                 <Metric
-                  label="Result payload reduction"
+                  label="Payload reduction"
                   value="100,000x"
                   detail="4 MB to 40 bytes"
                   icon={Database}
-                />
+                >
+                  <Miniature type={2} />
+                </Metric>
 
                 <Metric
-                  label="Advanced correctness tests"
+                  label="Correctness tests"
                   value="16/16"
                   detail="Previously passed DLL tests"
                   icon={ShieldCheck}
-                />
+                >
+                  <Miniature type={3} />
+                </Metric>
               </div>
 
+              <section className="panel">
+                <h2>Retrieval architecture</h2>
+                <Pipeline />
+                <InfoRows
+                  rows={[
+                    [
+                      "Latest session benchmark",
+                      benchmark
+                        ? benchmark.vectors.toLocaleString() +
+                          " vectors · " +
+                          ms(benchmark.advanced_retrieval_ms)
+                        : "No runs yet",
+                    ],
+                    [
+                      "Latest query validation",
+                      verdict(metrics?.advanced_validation),
+                    ],
+                  ]}
+                />
+                <div className="actions">
+                  <button
+                    className="secondary"
+                    onClick={() => navigate("Architecture")}
+                  >
+                    Architecture <ArrowUpRight size={16} />
+                  </button>
+                  <button
+                    className="secondary"
+                    onClick={() => navigate("Validation Lab")}
+                  >
+                    Validation Lab <ArrowUpRight size={16} />
+                  </button>
+                </div>
+              </section>
               <div className="two-column">
                 <section className="panel">
                   <div className="eyebrow">HISTORICAL SCORING BENCHMARK</div>
@@ -747,12 +789,17 @@ function App() {
 
                   <InfoRows
                     rows={[
-                      ["GPU", gpu?.name || "N/A"],
+                      [
+                        "Document",
+                        documentInfo?.filename ||
+                          (online ? "No index reported" : "Unavailable"),
+                      ],
+                      ["GPU", gpu?.name || "Unavailable"],
                       ["GPU utilization", number(gpu?.utilization, 0) + "%"],
                       ["VRAM used", number(gpu?.vram_used_gb, 2) + " GiB"],
                       ["VRAM capacity", number(gpu?.vram_total_gb, 2) + " GiB"],
                       ["Temperature", number(gpu?.temperature, 0) + " C"],
-                      ["Embeddings", "384 dimensions"],
+                      ["Embeddings", "MiniLM · 384 dimensions"],
                       ["Generation", "Gemini Flash-Lite"],
                     ]}
                   />
@@ -771,7 +818,6 @@ function App() {
               </div>
 
               <AdvancedMetrics metrics={historical} />
-
               <p className="small muted">
                 Historical figures are recorded measurements, not live
                 telemetry.
