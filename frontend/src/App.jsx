@@ -1,3 +1,4 @@
+import { Sparkline, MeasureBars } from "./ResearchPlots";
 import retrievalEvaluation from "./retrieval_evaluation.json";
 import React, { useEffect, useRef, useState } from "react";
 import axios from "axios";
@@ -501,6 +502,7 @@ function App() {
     .sort((a, b) => a.vectors - b.vectors)
     .map((b) => ({
       vectors: b.vectors.toLocaleString(),
+      throughput: b.advanced_throughput,
       speedup: b.advanced_retrieval_speedup,
     }));
 
@@ -1133,7 +1135,7 @@ function App() {
             <>
               <Heading
                 eyebrow="02 / PERFORMANCE ENGINEERING"
-                title="Benchmark Lab."
+                title="Benchmark Lab"
                 description="Execute actual CUDA workloads and evaluate scoring, retrieval and transfer efficiency."
               />
 
@@ -1186,7 +1188,20 @@ function App() {
                 </p>
               </section>
 
-              <div className="metrics-grid">
+              <section className="plate workload">
+                <div>
+                  <div className="eyebrow">
+                    Execution illustration · no timings
+                  </div>
+                  <h2>{Number(vectors).toLocaleString()} × 384</h2>
+                  <p>Configured vector matrix</p>
+                </div>
+                <Workers />
+              </section>
+              <div
+                className="metrics-grid results"
+                key={benchmarkHistory.length}
+              >
                 <Metric
                   label="CPU scoring"
                   value={ms(benchmark?.cpu_ms)}
@@ -1218,6 +1233,11 @@ function App() {
 
               <section className="panel">
                 <h2>Scoring latency comparison</h2>
+                {running && (
+                  <div role="status" className="skeleton">
+                    Measuring workload…
+                  </div>
+                )}
 
                 <PerformanceChart metrics={benchmark} />
 
@@ -1236,6 +1256,33 @@ function App() {
               </section>
 
               <AdvancedMetrics metrics={benchmark} />
+              {benchmark && (
+                <details className="analysis">
+                  <summary>Inspect transfer and Top-K measurements</summary>
+                  <MeasureBars
+                    rows={[
+                      {
+                        label: "V1 score array",
+                        value: benchmark.baseline_transfer_bytes,
+                        display: bytes(benchmark.baseline_transfer_bytes),
+                        color: "var(--v1)",
+                      },
+                      {
+                        label: "V2 ID / score pairs",
+                        value: benchmark.result_transfer_bytes,
+                        display: bytes(benchmark.result_transfer_bytes),
+                        color: "var(--v2)",
+                      },
+                    ]}
+                  />
+                  <InfoRows
+                    rows={[
+                      ["GPU selection", ms(benchmark.advanced_topk_ms)],
+                      ["V2 retrieval", ms(benchmark.advanced_retrieval_ms)],
+                    ]}
+                  />
+                </details>
+              )}
 
               {benchmarkHistory.length > 0 && (
                 <section className="panel">
@@ -1250,7 +1297,22 @@ function App() {
                     <ScalingChart scalingData={scalingData} ratio={ratio} />
                   </div>
 
-                  <h2>Benchmark session history</h2>
+                  {scalingData.some((row) =>
+                    Number.isFinite(row.throughput),
+                  ) && (
+                    <>
+                      <h3>V2 throughput · million vectors/s</h3>
+                      <MeasureBars
+                        rows={scalingData.map((row) => ({
+                          label: row.vectors + " vectors",
+                          value: row.throughput,
+                          display: number(row.throughput / 1e6, 2) + "M/s",
+                          color: "var(--v2)",
+                        }))}
+                      />
+                    </>
+                  )}
+                  <h3>Benchmark session history</h3>
 
                   <div className="table-scroll">
                     <table>
