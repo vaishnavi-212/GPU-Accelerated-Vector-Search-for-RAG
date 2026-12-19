@@ -39,6 +39,7 @@ import {
   Miniature,
   Pipeline,
   Workers,
+  Hardware,
   Instrument,
 } from "./Instruments";
 
@@ -361,6 +362,8 @@ function App() {
             GPU: data.gpu?.utilization,
             RAM: data.ram?.utilization,
             VRAM: data.gpu?.memory_utilization,
+            Power: data.gpu?.power_watts,
+            Temperature: data.gpu?.temperature,
           },
         ]);
       } catch {
@@ -1365,41 +1368,37 @@ function App() {
             <>
               <Heading
                 eyebrow="03 / SYSTEM TELEMETRY"
-                title="Hardware Monitor."
+                title="Hardware Monitor"
                 description="Live NVIDIA NVML and CPU statistics sampled every 1.5 seconds."
               />
 
-              <section className="panel device-banner">
-                <Cpu size={45} />
-
-                <div>
-                  <div className="eyebrow">NVIDIA COMPUTE DEVICE</div>
-                  <h2>{gpu?.name || "GPU unavailable"}</h2>
-
-                  <span className="muted">
-                    Native CUDA execution environment
-                  </span>
-                </div>
-              </section>
-
+              <Hardware gpu={gpu} />
               <div className="metrics-grid">
                 <Metric
                   label="GPU utilization"
                   value={number(gpu?.utilization, 0) + "%"}
                   icon={Activity}
-                />
+                >
+                  {online && <Sparkline samples={telemetry} series="GPU" />}
+                </Metric>
 
                 <Metric
                   label="GPU temperature"
                   value={number(gpu?.temperature, 0) + " C"}
                   icon={Thermometer}
-                />
+                >
+                  {online && (
+                    <Sparkline samples={telemetry} series="Temperature" />
+                  )}
+                </Metric>
 
                 <Metric
                   label="GPU power"
                   value={number(gpu?.power_watts, 1) + " W"}
                   icon={Zap}
-                />
+                >
+                  {online && <Sparkline samples={telemetry} series="Power" />}
+                </Metric>
 
                 <Metric
                   label="Graphics clock"
@@ -1416,29 +1415,46 @@ function App() {
 
                 <Metric
                   label="CPU utilization"
-                  value={number(system?.cpu?.utilization, 0) + "%"}
+                  value={
+                    number(online ? system?.cpu?.utilization : null, 0) + "%"
+                  }
                   icon={Cpu}
-                />
+                >
+                  {online && <Sparkline samples={telemetry} series="CPU" />}
+                </Metric>
 
                 <Metric
                   label="System RAM"
-                  value={number(system?.ram?.used_gb, 2) + " GiB"}
-                  detail={"Total: " + number(system?.ram?.total_gb, 2) + " GiB"}
+                  value={
+                    number(online ? system?.ram?.used_gb : null, 2) + " GiB"
+                  }
+                  detail={
+                    "Total: " +
+                    number(online ? system?.ram?.total_gb : null, 2) +
+                    " GiB"
+                  }
                   icon={HardDrive}
                 />
 
                 <Metric
                   label="CPU logical cores"
-                  value={system?.cpu?.logical_cores ?? "N/A"}
+                  value={online ? (system?.cpu?.logical_cores ?? "N/A") : "N/A"}
                   icon={Layers}
                 />
               </div>
 
               <section className="panel">
-                <h2>Live resource utilization</h2>
+                <h2>
+                  {online ? "Live" : "Last recorded"} resource utilization
+                </h2>
+                {!telemetry.length && (
+                  <div className="empty">Waiting for hardware samples</div>
+                )}
 
                 <div className="chart">
-                  <TelemetryChart telemetry={telemetry} />
+                  {telemetry.length > 0 && (
+                    <TelemetryChart telemetry={telemetry} />
+                  )}
                 </div>
 
                 <p className="small muted">

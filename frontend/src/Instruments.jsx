@@ -204,3 +204,157 @@ export function Miniature({ type }) {
     </Instrument>
   );
 }
+const parts = [
+  [
+    "Compute",
+    "Warps of 32 threads cooperate to reduce a vector to a similarity score.",
+  ],
+  ["Memory", "The document vectors remain in GPU memory between questions."],
+  [
+    "Controller",
+    "Memory controllers route reads and writes between compute units and device memory.",
+  ],
+  [
+    "Transfer",
+    "V1 copies all scores to the host. V2 sends only selected IDs and scores.",
+  ],
+];
+export const Hardware = memo(function Hardware({ gpu }) {
+  const [part, set] = useState(0);
+  const [free, toggle] = useState(false);
+  const used = gpu?.vram_used_gb,
+    total = gpu?.vram_total_gb;
+  const available = Number.isFinite(used) && total > 0;
+  return (
+    <section className="plate hardware">
+      <div>
+        <div className="eyebrow">Illustrative GPU · schematic layout</div>
+        <svg
+          viewBox="-40 0 500 230"
+          className="chip"
+          aria-label="Illustrative GPU components, selectable below"
+        >
+          <g transform="matrix(1 .44 -1 .44 210 8)">
+            {sequence(3, (i) => (
+              <rect
+                key={i}
+                x={i * 10}
+                y={i * 10}
+                width={244 - i * 20}
+                height={244 - i * 20}
+                fill={i === 2 ? "#111f2e" : "#1d3040"}
+                stroke="#496071"
+                rx="8"
+              />
+            ))}
+            {parts.map(([name], i) => (
+              <g
+                key={name}
+                className={part === i ? "lit" : ""}
+                onClick={() => set(i)}
+              >
+                <title>{name}</title>
+                {i === 0
+                  ? sequence(64, (j) => (
+                      <rect
+                        key={j}
+                        x={67 + (j % 8) * 14}
+                        y={67 + Math.floor(j / 8) * 14}
+                        width="12"
+                        height="12"
+                        rx="2"
+                      />
+                    ))
+                  : i === 1
+                    ? sequence(8, (j) => (
+                        <rect
+                          key={j}
+                          x={j < 4 ? 28 : 193}
+                          y={47 + (j % 4) * 40}
+                          width="23"
+                          height="32"
+                          rx="2"
+                        />
+                      ))
+                    : i === 2
+                      ? [37, 185].map((y) => (
+                          <rect
+                            key={y}
+                            x="67"
+                            y={y}
+                            width="110"
+                            height="20"
+                            rx="4"
+                          />
+                        ))
+                      : sequence(8, (j) => (
+                          <path
+                            key={j}
+                            strokeWidth="4"
+                            d={`M${69 + j * 15} 209v29`}
+                          />
+                        ))}
+              </g>
+            ))}
+          </g>
+        </svg>
+        <div className="switches">
+          {parts.map(([name], i) => (
+            <button key={name} aria-pressed={i === part} onClick={() => set(i)}>
+              {name}
+            </button>
+          ))}
+        </div>
+        <p>{parts[part][1]}</p>
+      </div>
+      <div>
+        <div className="eyebrow">NVIDIA compute device</div>
+        <h2>{gpu?.name || "GPU unavailable"}</h2>
+        {available ? (
+          <>
+            <div className="switches">
+              {["Used", "Available"].map((name, i) => (
+                <button
+                  key={name}
+                  aria-pressed={free === !!i}
+                  onClick={() => toggle(!!i)}
+                >
+                  {name}
+                </button>
+              ))}
+            </div>
+            <div className="memory">
+              {sequence(100, (i) => (
+                <i
+                  key={i}
+                  style={{
+                    "--fill": Math.max(
+                      0,
+                      Math.min(
+                        1,
+                        ((free ? total - used : used) / total) * 100 - i,
+                      ),
+                    ),
+                  }}
+                />
+              ))}
+            </div>
+            <strong>
+              {(free ? total - used : used).toFixed(2)} GiB{" "}
+              {free ? "available" : "used"} / {total.toFixed(2)} GiB
+            </strong>
+          </>
+        ) : (
+          <p>
+            {gpu?.name
+              ? "Memory readings unavailable."
+              : "Connect the backend with NVIDIA telemetry to measure utilization, memory, power and temperature. The schematic remains interactive."}
+          </p>
+        )}
+        <p className="small">
+          Native CUDA execution environment · Memory bandwidth is not reported.
+        </p>
+      </div>
+    </section>
+  );
+});
