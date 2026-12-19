@@ -3,6 +3,7 @@ import retrievalEvaluation from "./retrieval_evaluation.json";
 import React, { useEffect, useRef, useState } from "react";
 import axios from "axios";
 import VectorSpace from "./VectorSpace";
+import ExecutionPaths from "./ExecutionPaths";
 const ReactMarkdown = React.lazy(() => import("react-markdown"));
 
 import {
@@ -42,6 +43,7 @@ import {
   Hardware,
   Instrument,
 } from "./Instruments";
+const Architecture = React.lazy(() => import("./Architecture"));
 
 const api = axios.create({
   baseURL: "http://127.0.0.1:8000",
@@ -1469,69 +1471,18 @@ function App() {
             <>
               <Heading
                 eyebrow="04 / SYSTEM DESIGN"
-                title="Architecture."
+                title="Architecture"
                 description="From unstructured documents to GPU-resident semantic retrieval."
               />
 
-              <section className="panel">
-                <h2>Retrieval-augmented generation pipeline</h2>
-
-                <div className="pipeline">
-                  {[
-                    [
-                      "01",
-                      "PDF ingestion",
-                      "PyPDF extraction and page-aware token chunking",
-                    ],
-
-                    [
-                      "02",
-                      "Semantic embeddings",
-                      "MiniLM - 384 dimensions - L2 normalization",
-                    ],
-
-                    [
-                      "03",
-                      "Persistent GPU index",
-                      "Float32 document vectors stored in CUDA device memory",
-                    ],
-
-                    [
-                      "04",
-                      "Vectorized CUDA scoring",
-                      "Coalesced float4 loads, shared memory and warp shuffle reduction",
-                    ],
-
-                    [
-                      "05",
-                      "GPU-resident Top-K",
-                      "Local selection and hierarchical merging of ranked candidates",
-                    ],
-
-                    [
-                      "06",
-                      "Compact result transfer",
-                      "Transfer only selected vector IDs and similarity scores",
-                    ],
-
-                    [
-                      "07",
-                      "Grounded generation",
-                      "Gemini Flash-Lite with PDF page citations",
-                    ],
-                  ].map(([id, title, description]) => (
-                    <div className="pipeline-step" key={id}>
-                      <span>{id}</span>
-
-                      <div>
-                        <h3>{title}</h3>
-                        <p>{description}</p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </section>
-
+              <React.Suspense
+                fallback={<div className="skeleton">Loading architecture…</div>}
+              >
+                <Architecture />
+              </React.Suspense>
+              <Instrument>
+                <ExecutionPaths />
+              </Instrument>
               <div className="two-column">
                 {[
                   [
@@ -1559,7 +1510,17 @@ function App() {
                     <h2>{title}</h2>
                     <strong>{subtitle}</strong>
 
-                    <div className="thread-grid">
+                    <div
+                      className="thread-grid"
+                      style={{
+                        "--lane": [
+                          "var(--cpu)",
+                          "var(--naive)",
+                          "var(--v1)",
+                          "var(--v2)",
+                        ][i],
+                      }}
+                    >
                       {Array.from({ length: 32 }, (_, j) => (
                         <span
                           key={j}
