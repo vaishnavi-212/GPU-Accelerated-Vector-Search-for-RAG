@@ -829,7 +829,7 @@ function App() {
             <>
               <Heading
                 eyebrow="01 / INTELLIGENT RETRIEVAL"
-                title="RAG Playground."
+                title="RAG Playground"
                 description="Upload a document, ask questions and compare native CPU and CUDA retrieval."
               />
 
@@ -848,19 +848,35 @@ function App() {
 
                     <button
                       className="upload-zone"
+                      onDragOver={(e) => e.preventDefault()}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        const file = e.dataTransfer.files[0];
+                        if (!file) return;
+                        if (
+                          !/\.pdf$/i.test(file.name) &&
+                          file.type !== "application/pdf"
+                        ) {
+                          setError("Choose a PDF document.");
+                          return;
+                        }
+                        upload(file);
+                      }}
                       disabled={busy}
                       onClick={() => fileRef.current?.click()}
                     >
                       {uploading ? (
                         <Loader2 className="spin" size={32} />
                       ) : (
-                        <UploadCloud size={32} />
+                        <span className="upload-sheet">
+                          <UploadCloud size={26} />
+                        </span>
                       )}
 
                       <strong>
                         {uploading
                           ? "Extracting and indexing..."
-                          : "Upload a PDF document"}
+                          : "Drop a PDF or browse"}
                       </strong>
 
                       <span>Text-based PDF - Maximum 50 MB</span>
@@ -881,7 +897,7 @@ function App() {
                           <p className="small muted">
                             {documentInfo.pages} pages
                             {" - "}
-                            {documentInfo.chunks} vectors
+                            {documentInfo.chunks} vectors · 384 dimensions
                           </p>
                         </div>
 
@@ -905,7 +921,7 @@ function App() {
                     )}
                   </section>
 
-                  <section className="panel conversation">
+                  <section className="panel conversation" aria-busy={asking}>
                     <div className="section-label">
                       <h2>Document intelligence</h2>
                       <span className="tag">Grounded RAG</span>
@@ -914,7 +930,9 @@ function App() {
                     {!messages.length && !asking && (
                       <div className="empty">
                         <FileText size={30} />
-                        Upload a PDF and ask your first question.
+                        {documentInfo?.filename
+                          ? "Ask your first question about the indexed PDF."
+                          : "Upload a PDF and ask your first question."}
                       </div>
                     )}
 
@@ -925,7 +943,9 @@ function App() {
                         <div className="answer">
                           <div className="eyebrow">{message.answer_mode}</div>
 
-                          <ReactMarkdown>{message.answer}</ReactMarkdown>
+                          <React.Suspense fallback={message.answer}>
+                            <ReactMarkdown>{message.answer}</ReactMarkdown>
+                          </React.Suspense>
 
                           <details>
                             <summary>
@@ -934,15 +954,31 @@ function App() {
                             </summary>
 
                             {message.sources?.map((source, i) => (
-                              <div className="source" key={i}>
-                                <strong>Page {source.page}</strong>
+                              <details
+                                className="source"
+                                key={i}
+                                open={i === 0}
+                              >
+                                <summary>
+                                  <strong>
+                                    Rank {i + 1} · Page {source.page}
+                                  </strong>
+                                </summary>
 
                                 <span className="small muted">
                                   Cosine similarity: {number(source.score)}
                                 </span>
 
+                                {Number.isFinite(source.score) && (
+                                  <meter
+                                    aria-label="Cosine similarity"
+                                    min="-1"
+                                    max="1"
+                                    value={source.score}
+                                  />
+                                )}
                                 <p>{source.text}</p>
-                              </div>
+                              </details>
                             ))}
                           </details>
 
@@ -980,14 +1016,21 @@ function App() {
                     ))}
 
                     {asking && (
-                      <div className="loading">
+                      <div className="loading" role="status">
                         <Loader2 className="spin" size={20} />
                         Retrieving evidence and generating answer...
                       </div>
                     )}
 
+                    {(messages.length > 0 || asking) && (
+                      <details>
+                        <summary>How retrieval works</summary>
+                        <Pipeline query />
+                      </details>
+                    )}
                     <form onSubmit={ask} className="question-form">
                       <textarea
+                        aria-label="Document question"
                         value={question}
                         onChange={(e) => setQuestion(e.target.value)}
                         placeholder="Ask anything about your document..."
@@ -1054,7 +1097,12 @@ function App() {
                     />
                   </section>
 
-                  <AdvancedMetrics metrics={metrics} query />
+                  <details className="analysis">
+                    <summary>View detailed analysis</summary>
+                    <Workers />
+                    <p className="small">Illustrative execution order</p>
+                    <AdvancedMetrics metrics={metrics} query />
+                  </details>
 
                   <section className="panel">
                     <h2>Query pipeline</h2>
