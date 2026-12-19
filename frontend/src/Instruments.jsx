@@ -204,6 +204,71 @@ export function Miniature({ type }) {
     </Instrument>
   );
 }
+export function ValidationMatrix({ metrics, benchmark }) {
+  const tests = [
+    [
+      "CPU / V1",
+      metrics?.topk_match,
+      "Checks whether CPU and warp CUDA return the same ordered IDs.",
+    ],
+    [
+      "V1 / V2",
+      metrics?.advanced_topk_match,
+      "Checks whether hybrid and GPU-resident query rankings agree.",
+    ],
+    [
+      "Query V2",
+      metrics?.advanced_validation,
+      "Query · ranking agreement and numerical errors below 1e-5.",
+    ],
+    [
+      "CPU / GPU",
+      benchmark?.topk_match,
+      "Checks CPU and GPU Top-K agreement for the benchmark.",
+    ],
+    [
+      "GPU selection",
+      benchmark?.gpu_selection_match,
+      "Compares GPU selection with the benchmark reference.",
+    ],
+    [
+      "Benchmark V2",
+      benchmark?.advanced_validation,
+      "Advanced validation reported by the latest benchmark.",
+    ],
+  ];
+  const [index, set] = useState(0);
+  return (
+    <section className="plate matrix">
+      <div className="eyebrow">Latest query & benchmark · select a check</div>
+      <div className="checks">
+        {tests.map(([name, value], i) => {
+          const Icon = value == null ? Minus : value ? Check : X;
+          return (
+            <button
+              key={name}
+              aria-pressed={index === i}
+              onClick={() => set(i)}
+            >
+              <Icon
+                size={20}
+                className={value == null ? "" : value ? "pass" : "fail"}
+              />
+              {name}
+              <small key={String(value)}>
+                {value == null ? "Unavailable" : value ? "Passed" : "Failed"}
+              </small>
+            </button>
+          );
+        })}
+      </div>
+      <details key={index} open>
+        <summary>{tests[index][0]} · test details</summary>
+        <p>{tests[index][2]}</p>
+      </details>
+    </section>
+  );
+}
 const parts = [
   [
     "Compute",

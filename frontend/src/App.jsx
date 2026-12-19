@@ -40,6 +40,7 @@ import {
   Miniature,
   Pipeline,
   Workers,
+  ValidationMatrix,
   Hardware,
   Instrument,
 } from "./Instruments";
@@ -1588,10 +1589,11 @@ function App() {
             <>
               <Heading
                 eyebrow="05 / CORRECTNESS AND RELIABILITY"
-                title="Validation Lab."
+                title="Validation Lab"
                 description="Verify numerical correctness, GPU ranking and document-grounded answer quality."
               />
 
+              <ValidationMatrix metrics={metrics} benchmark={benchmark} />
               <div className="metrics-grid">
                 <Metric
                   label="V1 maximum error"
@@ -1733,6 +1735,29 @@ function App() {
                       "Minor case error: -o2 instead of -O2",
                     ],
                     ["Unsupported NVIDIA H100 question", "Passed"],
+                  ]}
+                />
+                <h3>Historical reference-page evaluation</h3>
+                <p className="small muted">
+                  {retrievalEvaluation.timestamp} · {retrievalEvaluation.gpu} ·{" "}
+                  {retrievalEvaluation.embedding_model}
+                </p>
+                <MeasureBars
+                  max={1}
+                  rows={["5", "10"].flatMap((k) =>
+                    ["recall", "precision"].map((field) => {
+                      const value = retrievalEvaluation.summary[k][field];
+                      return {
+                        label: "Page " + field + "@" + k,
+                        value,
+                        display: (value * 100).toFixed(2) + "%",
+                        color: k === "5" ? "var(--v1)" : "var(--v2)",
+                      };
+                    }),
+                  )}
+                />
+                <InfoRows
+                  rows={[
                     ["Formal retrieval evaluation", "Completed"],
                     [
                       "Evaluated documents",
